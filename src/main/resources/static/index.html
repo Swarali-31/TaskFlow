@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #1e293b; min-height: 100vh; }
+        .hidden { display: none !important; }
+        header { background: #0f172a; color: #fff; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { font-size: 1.35rem; }
+        header .meta { font-size: 0.8rem; color: #94a3b8; margin-top: 0.15rem; }
+        .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+        .dot.online { background: #22c55e; }
+        .dot.offline { background: #ef4444; }
+        .header-actions { display: flex; gap: 0.75rem; align-items: center; }
+        .role-badge { background: #334155; color: #e2e8f0; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+        .role-badge.admin { background: #7c3aed; }
+        nav { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 0 2rem; display: flex; gap: 0.25rem; }
+        nav button { background: none; border: none; padding: 0.85rem 1rem; cursor: pointer; color: #64748b; font-size: 0.875rem; border-bottom: 2px solid transparent; }
+        nav button.active { color: #2563eb; border-bottom-color: #2563eb; font-weight: 600; }
+        main { padding: 1.5rem 2rem; max-width: 1200px; margin: 0 auto; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+        .grid.single { grid-template-columns: 1fr; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+        .card h2 { font-size: 1rem; color: #0f172a; margin-bottom: 0.35rem; }
+        .subtitle { font-size: 0.82rem; color: #64748b; margin-bottom: 1rem; }
+        button { background: #2563eb; color: white; border: none; padding: 0.55rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 500; }
+        button:hover { background: #1d4ed8; }
+        button:disabled { background: #94a3b8; cursor: not-allowed; }
+        button.secondary { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+        button.secondary:hover { background: #e2e8f0; }
+        button.danger { background: #dc2626; }
+        button.danger:hover { background: #b91c1c; }
+        button.ghost { background: transparent; color: #64748b; border: 1px solid #cbd5e1; }
+        label { display: block; font-size: 0.78rem; color: #64748b; margin-bottom: 0.3rem; font-weight: 500; }
+        input, select, textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.875rem; color: #1e293b; }
+        textarea { min-height: 70px; font-family: inherit; resize: vertical; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+        .input-row.full { grid-template-columns: 1fr; }
+        .workflow-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem; margin-bottom: 0.6rem; background: #f8fafc; cursor: pointer; }
+        .workflow-card.selected { border-color: #2563eb; background: #eff6ff; }
+        .workflow-card .title { font-weight: 600; }
+        .workflow-card .meta { font-size: 0.8rem; color: #64748b; margin-top: 0.2rem; }
+        .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.68rem; font-weight: 600; }
+        .badge.green { background: #dcfce7; color: #166534; }
+        .badge.red { background: #fee2e2; color: #991b1b; }
+        .badge.blue { background: #dbeafe; color: #1e40af; }
+        .badge.yellow { background: #fef9c3; color: #854d0e; }
+        .badge.gray { background: #e2e8f0; color: #475569; }
+        .result-box { margin-top: 1rem; padding: 1rem; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .result-box.success { border-color: #86efac; background: #f0fdf4; }
+        .result-box.error { border-color: #fca5a5; background: #fef2f2; }
+        .result-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px solid #e2e8f0; }
+        .result-row:last-child { border-bottom: none; }
+        .exec-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .exec-table th { text-align: left; color: #64748b; font-weight: 500; padding: 0.5rem 0.4rem; border-bottom: 2px solid #e2e8f0; }
+        .exec-table td { padding: 0.6rem 0.4rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        .empty { color: #94a3b8; font-size: 0.875rem; padding: 0.5rem 0; }
+        .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .tab { background: #f1f5f9; color: #475569; border: none; padding: 0.4rem 0.9rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+        .tab.active { background: #2563eb; color: white; }
+        .full-width { grid-column: 1 / -1; }
+        .payload-row, .task-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; margin-bottom: 0.5rem; align-items: end; }
+        .task-row { grid-template-columns: 60px 1fr 140px 1fr auto; }
+        @media (max-width: 900px) { .task-row { grid-template-columns: 1fr; } }
+        .actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+        .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+        .login-card { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 2rem; box-shadow: 0 10px 40px rgba(15,23,42,.12); }
+        .login-card h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+        .login-hint { font-size: 0.8rem; color: #64748b; margin: 1rem 0; padding: 0.75rem; background: #f8fafc; border-radius: 8px; line-height: 1.5; }
+        .admin-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; background: #fafafa; }
+        .admin-item h3 { font-size: 0.95rem; margin-bottom: 0.35rem; }
+        .inline-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+        .inline-actions button { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
+    </style>
+</head>
+<body>
+    <div id="loginView" class="login-wrap">
+        <div class="login-card">
+            <h1>TaskFlow</h1>
+            <p class="subtitle">Event-Driven Workflow Engine</p>
+            <div class="input-row full">
+                <div>
+                    <label>Sign in as</label>
+                    <select id="loginRole" onchange="updateLoginHint()">
+                        <option value="admin">Admin</option>
+                        <option value="user">User</option>
+                    </select>
+                </div>
+            </div>
+            <div id="loginHint" class="login-hint"></div>
+            <p class="subtitle" style="margin-top:0.75rem"><span id="loginServerDot" class="dot offline"></span><span id="loginServerText">Checking server...</span></p>
+            <button style="width:100%;margin-top:0.5rem" id="loginBtn" onclick="login()">Sign In</button>
+            <div id="loginError" class="result-box error hidden" style="margin-top:1rem"><p id="loginErrorText"></p></div>
+        </div>
+    </div>
+
+    <div id="appView" class="hidden">
+        <header>
+            <div>
+                <h1>TaskFlow</h1>
+                <p class="meta"><span id="serverDot" class="dot offline"></span><span id="serverText">Connecting...</span></p>
+            </div>
+            <div class="header-actions">
+                <span id="userInfo"></span>
+                <span id="roleBadge" class="role-badge"></span>
+                <button class="ghost" onclick="logout()">Logout</button>
+            </div>
+        </header>
+        <nav id="mainNav">
+            <button class="active" data-view="dashboard" onclick="showView('dashboard', this)">Dashboard</button>
+            <button data-view="workflows" class="admin-only hidden" onclick="showView('workflows', this)">Create Event Types</button>
+            <button data-view="users" class="admin-only hidden" onclick="showView('users', this)">Manage Users</button>
+            <button data-view="activity" onclick="showView('activity', this)">Activity Log</button>
+        </nav>
+
+        <main>
+            <section id="view-dashboard">
+                <div class="grid">
+                    <div class="card">
+                        <h2>Available Workflows</h2>
+                        <p class="subtitle">Select a workflow, then trigger its event.</p>
+                        <div id="workflowsList"><p class="empty">Loading...</p></div>
+                    </div>
+                    <div class="card">
+                        <h2>Trigger Event</h2>
+                        <p class="subtitle">Send a business event to run the matching pipeline.</p>
+                        <div class="input-row full"><div><label>Event Type</label><select id="eventType"></select></div></div>
+                        <div class="input-row full"><div><label>Correlation ID</label><input type="text" id="correlationId" placeholder="Optional tracking reference"></div></div>
+                        <label>Event Payload</label>
+                        <div id="payloadFields"></div>
+                        <div class="actions"><button type="button" class="secondary" onclick="addPayloadField()">+ Add Field</button></div>
+                        <div class="actions"><button id="submitBtn" onclick="triggerEvent()">Run Workflow</button></div>
+                        <div id="resultBox" class="result-box hidden"><h3 id="resultTitle"></h3><div id="resultContent"></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-workflows" class="hidden">
+                <div class="grid single">
+                    <div class="card">
+                        <h2 id="wfFormTitle">Create Event Type & Workflow</h2>
+                        <p class="subtitle">A new event type (e.g. INVOICE_SUBMITTED) plus the task pipeline that runs when it is triggered. Only admins can add event types.</p>
+                        <input type="hidden" id="wfEditId">
+                        <div class="input-row">
+                            <div><label>Name</label><input type="text" id="wfName" placeholder="payment-processing"></div>
+                            <div><label>Event Type</label><input type="text" id="wfEventType" placeholder="PAYMENT_RECEIVED"></div>
+                        </div>
+                        <div class="input-row full"><div><label>Description</label><input type="text" id="wfDescription"></div></div>
+                        <div class="input-row">
+                            <div><label>Status</label><select id="wfStatus"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></div>
+                            <div><label>Max Retries</label><input type="number" id="wfMaxRetries" value="3" min="0"></div>
+                        </div>
+                        <label>Tasks</label>
+                        <div id="taskFields"></div>
+                        <div class="actions">
+                            <button type="button" class="secondary" onclick="addTaskField()">+ Add Task</button>
+                            <button onclick="saveWorkflow()">Save Workflow</button>
+                            <button type="button" class="secondary" onclick="resetWorkflowForm()">Clear</button>
+                        </div>
+                        <div id="wfFormResult" class="result-box hidden"></div>
+                    </div>
+                    <div class="card">
+                        <h2>All Workflows</h2>
+                        <div id="adminWorkflowsList"><p class="empty">Loading...</p></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-users" class="hidden">
+                <div class="grid">
+                    <div class="card">
+                        <h2>Create User</h2>
+                        <div class="input-row"><div><label>Username</label><input type="text" id="newUsername"></div><div><label>Full Name</label><input type="text" id="newFullName"></div></div>
+                        <div class="input-row"><div><label>Password</label><input type="password" id="newPassword"></div><div><label>Role</label><select id="newRole"><option value="USER">USER</option><option value="ADMIN">ADMIN</option></select></div></div>
+                        <div class="actions"><button onclick="createUser()">Create User</button></div>
+                        <div id="userFormResult" class="result-box hidden"></div>
+                    </div>
+                    <div class="card">
+                        <h2>Users</h2>
+                        <div id="usersList"><p class="empty">Loading...</p></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-activity" class="hidden">
+                <div class="card">
+                    <h2>Activity Log</h2>
+                    <div class="tabs">
+                        <button class="tab active" onclick="switchTab('executions', this)">Executions</button>
+                        <button class="tab" onclick="switchTab('events', this)">Events</button>
+                    </div>
+                    <div id="activityContent"><p class="empty">Loading...</p></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let currentTab = 'executions';
+        let workflows = [];
+        let adminWorkflows = [];
+        let taskTypes = ['VALIDATE_PAYLOAD','LOG_MESSAGE','TRANSFORM_DATA','SEND_NOTIFICATION','HTTP_REQUEST','DELAY'];
+
+        const defaultPayloads = {
+            PAYMENT_RECEIVED: [{ key: 'paymentId', value: 'PAY-001' }, { key: 'accountId', value: 'ACC-42' }, { key: 'amount', value: '149.99' }],
+            USER_REGISTERED: [{ key: 'email', value: 'user@example.com' }, { key: 'username', value: 'johndoe' }]
+        };
+
+        const LOGIN_ACCOUNTS = {
+            admin: { username: 'admin', password: 'admin123', label: 'Administrator', desc: 'Manage workflows, users, and all activity' },
+            user: { username: 'user', password: 'user123', label: 'Standard User', desc: 'Trigger events and view your own activity' }
+        };
+
+        function updateLoginHint() {
+            const account = LOGIN_ACCOUNTS[document.getElementById('loginRole').value];
+            document.getElementById('loginHint').innerHTML =
+                `<strong>${account.label}</strong><br>${account.desc}<br>Account: <code>${account.username}</code>`;
+        }
+
+        async function checkLoginServer() {
+            const dot = document.getElementById('loginServerDot');
+            const text = document.getElementById('loginServerText');
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: '{"username":"__probe__","password":"__probe__"}'
+                });
+                if (res.status === 401 || res.status === 200) {
+                    dot.className = 'dot online';
+                    text.textContent = 'Server online — ready to sign in';
+                } else if (res.status === 404 || res.status === 500) {
+                    dot.className = 'dot offline';
+                    text.textContent = 'Server outdated — run .\\start.ps1 to restart';
+                } else {
+                    dot.className = 'dot offline';
+                    text.textContent = 'Server error';
+                }
+            } catch {
+                dot.className = 'dot offline';
+                text.textContent = 'Server offline — run .\\start.ps1';
+            }
+        }
+
+        async function api(path, options = {}) {
+            try {
+                const res = await fetch(path, {
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+                    ...options
+                });
+                if (res.status === 204) return { ok: true, data: null, status: res.status };
+                let data = null;
+                try { data = await res.json(); } catch { data = { error: res.statusText || 'Request failed' }; }
+                if (res.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/me') {
+                    showLogin();
+                }
+                return { ok: res.ok, status: res.status, data };
+            } catch {
+                return { ok: false, status: 0, data: { error: 'Cannot reach server. Run .\\start.ps1 first.' } };
+            }
+        }
+
+        function showLogin() {
+            currentUser = null;
+            document.getElementById('loginView').classList.remove('hidden');
+            document.getElementById('appView').classList.add('hidden');
+        }
+
+        function showApp() {
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('appView').classList.remove('hidden');
+            const isAdmin = currentUser?.role === 'ADMIN';
+            document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+            document.getElementById('userInfo').textContent = currentUser.fullName || currentUser.username;
+            const badge = document.getElementById('roleBadge');
+            badge.textContent = currentUser.role;
+            badge.className = 'role-badge' + (isAdmin ? ' admin' : '');
+            showView('dashboard', document.querySelector('[data-view="dashboard"]'));
+            loadAll();
+        }
+
+        async function login() {
+            const btn = document.getElementById('loginBtn');
+            const err = document.getElementById('loginError');
+            const account = LOGIN_ACCOUNTS[document.getElementById('loginRole').value];
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+            err.classList.add('hidden');
+
+            const { ok, data, status } = await api('/api/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({ username: account.username, password: account.password })
+            });
+
+            btn.disabled = false;
+            btn.textContent = 'Sign In';
+
+            if (ok) {
+                currentUser = data;
+                showApp();
+            } else {
+                err.classList.remove('hidden');
+                let message = data?.error || 'Login failed';
+                if (status === 404) message = 'Login API missing. Restart with .\\start.ps1';
+                if (status === 500) message = 'Server error. Restart with .\\start.ps1';
+                if (status === 0) message = data?.error;
+                document.getElementById('loginErrorText').textContent = message;
+            }
+        }
+
+        async function logout() {
+            await api('/api/auth/logout', { method: 'POST' });
+            showLogin();
+        }
+
+        async function init() {
+            const { ok, data } = await api('/api/auth/me');
+            if (ok) { currentUser = data; showApp(); } else { showLogin(); }
+        }
+
+        function showView(view, btn) {
+            ['dashboard','workflows','users','activity'].forEach(v => {
+                document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+            });
+            document.querySelectorAll('#mainNav button').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            if (view === 'workflows') { resetWorkflowForm(); loadAdminWorkflows(); }
+            if (view === 'users') loadUsers();
+            if (view === 'activity') loadActivity();
+        }
+
+        function statusBadge(status) {
+            const map = { COMPLETED:'green', PROCESSED:'green', ACTIVE:'green', FAILED:'red', RUNNING:'blue', PROCESSING:'blue', PENDING:'yellow', INACTIVE:'gray' };
+            return `<span class="badge ${map[status] || 'yellow'}">${status}</span>`;
+        }
+
+        async function checkServer() {
+            try {
+                const { ok } = await api('/api/auth/me');
+                document.getElementById('serverDot').className = 'dot ' + (ok ? 'online' : 'offline');
+                document.getElementById('serverText').textContent = ok ? 'System online' : 'Session expired';
+            } catch {
+                document.getElementById('serverDot').className = 'dot offline';
+                document.getElementById('serverText').textContent = 'Server offline';
+            }
+        }
+
+        function loadAll() {
+            checkServer();
+            loadWorkflows();
+            loadActivity();
+        }
+
+        function selectWorkflow(eventType) {
+            document.getElementById('eventType').value = eventType;
+            document.querySelectorAll('.workflow-card').forEach(c => c.classList.toggle('selected', c.dataset.eventType === eventType));
+            renderPayloadFields(defaultPayloads[eventType] || [{ key: '', value: '' }]);
+        }
+
+        function renderPayloadFields(fields) {
+            document.getElementById('payloadFields').innerHTML = fields.map(f => payloadRowHtml(f.key, f.value)).join('');
+        }
+
+        function payloadRowHtml(key = '', value = '') {
+            return `<div class="payload-row"><div><label>Field</label><input class="payload-key" value="${esc(key)}"></div><div><label>Value</label><input class="payload-value" value="${esc(value)}"></div><button type="button" class="secondary" onclick="this.closest('.payload-row').remove()">Remove</button></div>`;
+        }
+
+        function addPayloadField() {
+            document.getElementById('payloadFields').insertAdjacentHTML('beforeend', payloadRowHtml());
+        }
+
+        function buildPayload() {
+            const payload = {};
+            document.querySelectorAll('.payload-row').forEach(row => {
+                const key = row.querySelector('.payload-key').value.trim();
+                const val = row.querySelector('.payload-value').value.trim();
+                if (key) payload[key] = val !== '' && !isNaN(val) ? Number(val) : val;
+            });
+            return payload;
+        }
+
+        async function loadWorkflows() {
+            const el = document.getElementById('workflowsList');
+            const select = document.getElementById('eventType');
+            const { ok, data } = await api('/api/workflows');
+            if (!ok || !data?.length) { el.innerHTML = '<p class="empty">No workflows available.</p>'; select.innerHTML = ''; return; }
+            workflows = data.filter(w => w.status === 'ACTIVE');
+            el.innerHTML = workflows.map(w => `
+                <div class="workflow-card" data-event-type="${w.eventType}" onclick="selectWorkflow('${w.eventType}')">
+                    <div class="title">${esc(w.name)} ${statusBadge(w.status)}</div>
+                    <div class="meta">Event: <strong>${esc(w.eventType)}</strong> · ${w.tasks.length} tasks</div>
+                    <div class="meta">${esc(w.description || '')}</div>
+                </div>`).join('');
+            select.innerHTML = workflows.map(w => `<option value="${esc(w.eventType)}">${esc(w.eventType)} — ${esc(w.name)}</option>`).join('');
+            select.onchange = () => selectWorkflow(select.value);
+            if (workflows.length) selectWorkflow(workflows[0].eventType);
+        }
+
+        async function triggerEvent() {
+            const btn = document.getElementById('submitBtn');
+            const eventType = document.getElementById('eventType').value;
+            const correlationId = document.getElementById('correlationId').value.trim() || ('run-' + Date.now());
+            if (!eventType) return showResult('resultBox', false, 'Select a workflow first');
+            btn.disabled = true; btn.textContent = 'Running...';
+            const { ok, data } = await api('/api/events', {
+                method: 'POST',
+                body: JSON.stringify({ eventType, correlationId, payload: JSON.stringify(buildPayload()) })
+            });
+            btn.disabled = false; btn.textContent = 'Run Workflow';
+            if (ok && data.status === 'PROCESSED') {
+                const exec = data.executions?.[0];
+                showResult('resultBox', true, 'Workflow completed', [
+                    ['Event Type', eventType], ['Correlation ID', correlationId],
+                    ['Workflow', exec?.workflowName || '—'], ['Status', exec?.status || 'COMPLETED']
+                ]);
+                loadActivity();
+            } else {
+                showResult('resultBox', false, 'Workflow failed', [['Error', data?.errorMessage || data?.error || 'Failed']]);
+            }
+        }
+
+        function showResult(boxId, success, title, rows) {
+            const box = document.getElementById(boxId);
+            box.className = 'result-box ' + (success ? 'success' : 'error');
+            box.classList.remove('hidden');
+            if (rows) {
+                box.innerHTML = `<h3>${esc(title)}</h3>` + rows.map(([k,v]) => `<div class="result-row"><span>${esc(k)}</span><span>${esc(String(v))}</span></div>`).join('');
+            } else {
+                box.innerHTML = `<p>${esc(title)}</p>`;
+            }
+        }
+
+        function taskRowHtml(step = 1, name = '', type = 'LOG_MESSAGE', config = '{}') {
+            return `<div class="task-row">
+                <div><label>Step</label><input type="number" class="task-step" value="${step}" min="1"></div>
+                <div><label>Name</label><input type="text" class="task-name" value="${esc(name)}"></div>
+                <div><label>Type</label><select class="task-type">${taskTypes.map(t => `<option value="${t}" ${t===type?'selected':''}>${t}</option>`).join('')}</select></div>
+                <div><label>Config (JSON)</label><input type="text" class="task-config" value="${esc(config)}"></div>
+                <button type="button" class="secondary" onclick="this.closest('.task-row').remove()">Remove</button>
+            </div>`;
+        }
+
+        function addTaskField() {
+            const rows = document.querySelectorAll('.task-row');
+            document.getElementById('taskFields').insertAdjacentHTML('beforeend', taskRowHtml(rows.length + 1));
+        }
+
+        function resetWorkflowForm() {
+            document.getElementById('wfEditId').value = '';
+            document.getElementById('wfFormTitle').textContent = 'Create Event Type & Workflow';
+            document.getElementById('wfName').value = '';
+            document.getElementById('wfEventType').value = '';
+            document.getElementById('wfDescription').value = '';
+            document.getElementById('wfStatus').value = 'ACTIVE';
+            document.getElementById('wfMaxRetries').value = '3';
+            document.getElementById('taskFields').innerHTML = taskRowHtml(1, 'Validate Payload', 'VALIDATE_PAYLOAD', '{"requiredFields":["field1"]}');
+            document.getElementById('wfFormResult').classList.add('hidden');
+        }
+
+        function buildWorkflowBody() {
+            const tasks = [];
+            document.querySelectorAll('.task-row').forEach(row => {
+                tasks.push({
+                    stepOrder: parseInt(row.querySelector('.task-step').value, 10),
+                    name: row.querySelector('.task-name').value.trim(),
+                    taskType: row.querySelector('.task-type').value,
+                    taskConfig: row.querySelector('.task-config').value.trim() || '{}'
+                });
+            });
+            return {
+                name: document.getElementById('wfName').value.trim(),
+                eventType: document.getElementById('wfEventType').value.trim(),
+                description: document.getElementById('wfDescription').value.trim(),
+                status: document.getElementById('wfStatus').value,
+                maxRetries: parseInt(document.getElementById('wfMaxRetries').value, 10) || 3,
+                tasks
+            };
+        }
+
+        async function saveWorkflow() {
+            const id = document.getElementById('wfEditId').value;
+            const body = buildWorkflowBody();
+            if (!body.name || !body.eventType || !body.tasks.length) {
+                showResult('wfFormResult', false, 'Name, event type, and at least one task are required');
+                return;
+            }
+            const { ok, data } = await api(id ? `/api/workflows/${id}` : '/api/workflows', {
+                method: id ? 'PUT' : 'POST',
+                body: JSON.stringify(body)
+            });
+            if (ok) {
+                showResult('wfFormResult', true, id ? 'Workflow updated' : 'Workflow created');
+                resetWorkflowForm();
+                loadAdminWorkflows();
+                loadWorkflows();
+            } else {
+                showResult('wfFormResult', false, data?.error || 'Save failed');
+            }
+        }
+
+        function editWorkflow(w) {
+            document.getElementById('wfEditId').value = w.id;
+            document.getElementById('wfFormTitle').textContent = 'Edit Event Type & Workflow';
+            document.getElementById('wfName').value = w.name;
+            document.getElementById('wfEventType').value = w.eventType;
+            document.getElementById('wfDescription').value = w.description || '';
+            document.getElementById('wfStatus').value = w.status;
+            document.getElementById('wfMaxRetries').value = w.maxRetries;
+            document.getElementById('taskFields').innerHTML = w.tasks.map(t => taskRowHtml(t.stepOrder, t.name, t.taskType, t.taskConfig || '{}')).join('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function loadAdminWorkflows() {
+            const el = document.getElementById('adminWorkflowsList');
+            const { ok, data } = await api('/api/workflows');
+            if (!ok || !data?.length) { el.innerHTML = '<p class="empty">No workflows yet.</p>'; return; }
+            adminWorkflows = data;
+            el.innerHTML = data.map(w => `
+                <div class="admin-item">
+                    <h3>${esc(w.name)} ${statusBadge(w.status)}</h3>
+                    <div class="meta">Event: <strong>${esc(w.eventType)}</strong> · ${w.tasks.length} tasks</div>
+                    <div class="meta">${esc(w.description || '')}</div>
+                    <div class="inline-actions">
+                        <button class="secondary" onclick="editWorkflowById(${w.id})">Edit</button>
+                        <button class="secondary" onclick="toggleWorkflow(${w.id}, '${w.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}')">${w.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
+                        <button class="danger" onclick="deleteWorkflow(${w.id})">Delete</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function editWorkflowById(id) {
+            const w = adminWorkflows.find(item => item.id === id);
+            if (w) editWorkflow(w);
+        }
+
+        async function toggleWorkflow(id, status) {
+            await api(`/api/workflows/${id}/status?status=${status}`, { method: 'PATCH' });
+            loadAdminWorkflows(); loadWorkflows();
+        }
+
+        async function deleteWorkflow(id) {
+            if (!confirm('Delete this workflow?')) return;
+            await api(`/api/workflows/${id}`, { method: 'DELETE' });
+            loadAdminWorkflows(); loadWorkflows();
+        }
+
+        async function loadUsers() {
+            const el = document.getElementById('usersList');
+            const { ok, data } = await api('/api/users');
+            if (!ok || !data?.length) { el.innerHTML = '<p class="empty">No users.</p>'; return; }
+            el.innerHTML = `<table class="exec-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                ${data.map(u => `<tr>
+                    <td><strong>${esc(u.username)}</strong><br><span style="color:#64748b;font-size:0.8rem">${esc(u.fullName||'')}</span></td>
+                    <td>${statusBadge(u.role)}</td>
+                    <td>${u.enabled ? statusBadge('ACTIVE') : statusBadge('INACTIVE')}</td>
+                    <td><div class="inline-actions">
+                        ${u.username !== 'admin' ? `<button class="secondary" onclick="toggleUser(${u.id}, ${!u.enabled})">${u.enabled ? 'Disable' : 'Enable'}</button>
+                        <button class="danger" onclick="deleteUser(${u.id})">Delete</button>` : '<span class="empty">Protected</span>'}
+                    </div></td>
+                </tr>`).join('')}
+            </tbody></table>`;
+        }
+
+        async function createUser() {
+            const body = {
+                username: document.getElementById('newUsername').value.trim(),
+                fullName: document.getElementById('newFullName').value.trim(),
+                password: document.getElementById('newPassword').value,
+                role: document.getElementById('newRole').value
+            };
+            const { ok, data } = await api('/api/users', { method: 'POST', body: JSON.stringify(body) });
+            if (ok) {
+                showResult('userFormResult', true, 'User created');
+                document.getElementById('newUsername').value = '';
+                document.getElementById('newFullName').value = '';
+                document.getElementById('newPassword').value = '';
+                loadUsers();
+            } else {
+                showResult('userFormResult', false, data?.error || 'Create failed');
+            }
+        }
+
+        async function toggleUser(id, enabled) {
+            await api(`/api/users/${id}/enabled?enabled=${enabled}`, { method: 'PATCH' });
+            loadUsers();
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('Delete this user?')) return;
+            const { ok, data } = await api(`/api/users/${id}`, { method: 'DELETE' });
+            if (!ok) alert(data?.error || 'Delete failed');
+            loadUsers();
+        }
+
+        function switchTab(tab, btn) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            loadActivity();
+        }
+
+        async function loadActivity() {
+            const el = document.getElementById('activityContent');
+            const path = currentTab === 'executions' ? '/api/executions' : '/api/events';
+            const { ok, data } = await api(path);
+            if (!ok || !data?.length) { el.innerHTML = `<p class="empty">No ${currentTab} yet.</p>`; return; }
+            if (currentTab === 'executions') {
+                el.innerHTML = `<table class="exec-table"><thead><tr><th>ID</th><th>Workflow</th><th>Status</th><th>Started</th>${currentUser.role==='ADMIN'?'<th></th>':''}</tr></thead><tbody>
+                    ${data.map(e => `<tr><td>#${e.id}</td><td>${esc(e.workflowName)}</td><td>${statusBadge(e.status)}</td><td>${formatTime(e.startedAt)}</td>
+                    ${currentUser.role==='ADMIN' && e.status==='FAILED' ? `<td><button class="secondary" onclick="retryExecution(${e.id})">Retry</button></td>` : currentUser.role==='ADMIN'?'<td></td>':''}</tr>`).join('')}
+                </tbody></table>`;
+            } else {
+                el.innerHTML = `<table class="exec-table"><thead><tr><th>ID</th><th>Event</th><th>By</th><th>Status</th><th>Received</th></tr></thead><tbody>
+                    ${data.map(e => `<tr><td>#${e.id}</td><td>${esc(e.eventType)}</td><td>${esc(e.triggeredBy||'—')}</td><td>${statusBadge(e.status)}</td><td>${formatTime(e.receivedAt)}</td></tr>`).join('')}
+                </tbody></table>`;
+            }
+        }
+
+        async function retryExecution(id) {
+            await api(`/api/executions/${id}/retry`, { method: 'POST' });
+            loadActivity();
+        }
+
+        function formatTime(iso) { return iso ? new Date(iso).toLocaleString() : '—'; }
+        function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+        document.getElementById('loginRole').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+        updateLoginHint();
+        checkLoginServer();
+        resetWorkflowForm();
+        init();
+        setInterval(() => {
+            if (document.getElementById('appView').classList.contains('hidden')) {
+                checkLoginServer();
+            } else {
+                checkServer();
+            }
+        }, 15000);
+    </script>
+</body>
+</html>
